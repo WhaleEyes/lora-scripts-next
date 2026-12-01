@@ -494,7 +494,13 @@ def prepare_environment(disable_auto_mirror: bool = True, prepare_onnxruntime: b
     #     sys.exit(1)
 
     validate_requirements("requirements.txt")
-    setup_windows_bitsandbytes()
+    # bitsandbytes belongs to the training stack, which now lives in each engine
+    # pack's own venv (see mikazuki/engines/<id>/environment.py). Installing it
+    # into the GUI environment at launch would either fail — a uv-created venv has
+    # no pip — or succeed pointlessly, since training never imports from here.
+    # Opt in with LORA_GUI_BITSANDBYTES=1 if a legacy main-env fallback needs it.
+    if os.environ.get("LORA_GUI_BITSANDBYTES", "0") != "0":
+        setup_windows_bitsandbytes()
 
     if prepare_onnxruntime:
         setup_onnxruntime()

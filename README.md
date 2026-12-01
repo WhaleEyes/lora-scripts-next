@@ -27,12 +27,32 @@ moves it forward.
 
 ### Fresh machine
 
+The GUI and the training backends are **two separate installs**: the GUI runs in the
+repo-level `venv/` and carries no torch; each backend gets its own venv.
+
 ```bash
 git clone https://github.com/WhaleEyes/lora-scripts-next.git
 cd lora-scripts-next
+
+# 1. GUI environment (fastapi, uvicorn, pandas, ... — no torch)
+python -m venv venv
+venv/Scripts/python.exe -m pip install -r requirements.txt   # Linux/macOS: venv/bin/python
+
+# 2. Training backends
 python scripts/cli/bootstrap.py --dry-run      # review the plan
 python scripts/cli/bootstrap.py                # install all three
+
+# 3. Verify, then start
+venv/Scripts/python.exe scripts/cli/check_startup.py
+run_gui.bat                                    # or: venv/Scripts/python.exe gui.py
 ```
+
+The UI is served at <http://127.0.0.1:28000>. `check_startup.py` reports the things
+that make a launch fail late: missing GUI packages, a missing `frontend/dist`, and
+which backends are not installed.
+
+If you use `pip` from a mirror and it cannot find packages, that mirror is stale — the
+installer falls back to PyPI, but a hand-run `pip install` will not.
 
 Each backend gets its own uv-managed Python and venv under `extensions/`, because
 their torch pins are mutually exclusive:

@@ -11,10 +11,13 @@ set "MIKAZUKI_PORT=28000"
 if exist "venv\Scripts\python.exe" goto :launch
 if exist "python\python.exe" goto :launch
 
-findstr /C:"2.7.0+cu128" "%~dp0install-cn.ps1" >nul 2>&1
+:: Training dependencies moved out of this environment, so install-cn.ps1 no
+:: longer mentions a torch pin. Gate on the GUI dependency that actually has to
+:: be present instead, otherwise every first run aborts as "installer too old".
+findstr /C:"fastapi" "%~dp0requirements.txt" >nul 2>&1
 if errorlevel 1 (
     echo.
-    echo [ERROR] 安装脚本过旧或与当前仓库不符。
+    echo [ERROR] requirements.txt 缺失或与当前仓库不符。
     echo   请在本目录执行 git pull，或下载最新 Release 整合包后双击 run_gui.bat。
     echo.
     pause
@@ -47,6 +50,18 @@ if exist "venv\Scripts\python.exe" if not exist "venv\Lib\site-packages\fastapi\
 
 if exist "venv\Scripts\activate.bat" call "venv\Scripts\activate.bat"
 if exist "python\python.exe" set "PATH=%~dp0python;%PATH%"
+
+:: Fail fast with an actionable message instead of a traceback after the browser
+:: opened. Missing pieces (frontend bundle, engine venvs) are reported, not fatal.
+if exist "venv\Scripts\python.exe" (
+    "venv\Scripts\python.exe" scripts\cli\check_startup.py
+    if errorlevel 1 (
+        echo.
+        echo [ERROR] 启动自检未通过，见上方 [FAIL] 项。
+        pause
+        exit /b 1
+    )
+)
 
 if exist "venv\Scripts\python.exe" (
     "venv\Scripts\python.exe" scripts\prefetch_default_tagger.py --if-missing
