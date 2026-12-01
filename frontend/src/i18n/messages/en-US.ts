@@ -777,6 +777,8 @@ export default {
         empty: "No matching engines",
         clear: "Clear filters",
         saveFailed: "Could not save the order. It will only apply during this visit.",
+        showSecondary: "Show {count} more engines",
+        secondaryHint: "Still installable and trainable, but outside the default supported set.",
       },
       badges: {
         installed: "Installed",
@@ -785,6 +787,7 @@ export default {
         recommended: "Recommended",
         mainEnv: "Main env",
         updateAvailable: "Update advised",
+        secondaryTier: "Secondary",
       },
       tags: {
         "moss-image": "MOSS-Image",

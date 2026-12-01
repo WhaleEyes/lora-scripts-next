@@ -33,6 +33,33 @@ export interface EngineDefinition {
   /** Display last-updated date (UI metadata). */
   updatedAt: string
   recommended?: boolean
+  /**
+   * Support tier. Tier-1 engines are first-class: they are installed by the
+   * bootstrap CLI, pinned in `config/upstream-lock.json`, and listed in the
+   * training engine picker. Tier-2 engines stay installable and trainable but
+   * are folded behind "more engines" so the supported surface stays small.
+   */
+  tier: EngineTier
+}
+
+/** `1` = first-class and pinned; `2` = still available, secondary. */
+export type EngineTier = 1 | 2
+
+/** Engines installed by `scripts/cli/bootstrap`. Mirrors `config/upstream-lock.json`. */
+export const TIER1_ENGINE_IDS: readonly TrainingEngine[] = ["kohya", "ai-toolkit", "kohaku-moss"]
+
+export function isTier1(id: TrainingEngine): boolean {
+  return engineDefinition(id)?.tier === 1
+}
+
+/** Tier-1 definitions, in catalog order. */
+export function tier1Engines(): readonly EngineDefinition[] {
+  return ENGINE_CATALOG.filter((engine) => engine.tier === 1)
+}
+
+/** Tier-2 definitions, in catalog order. */
+export function tier2Engines(): readonly EngineDefinition[] {
+  return ENGINE_CATALOG.filter((engine) => engine.tier === 2)
 }
 
 /** Product cold-start / global default engine (Kohya). UI-only marker. */
@@ -41,6 +68,7 @@ export const PRODUCT_DEFAULT_ENGINE: TrainingEngine = "kohya"
 export const ENGINE_CATALOG: readonly EngineDefinition[] = [
   {
     id: "kohya",
+    tier: 1,
     kind: "optional",
     nameKey: "settings.engines.catalog.kohya.name",
     summaryKey: "settings.engines.catalog.kohya.summary",
@@ -54,6 +82,7 @@ export const ENGINE_CATALOG: readonly EngineDefinition[] = [
   },
   {
     id: "anima-fast",
+    tier: 2,
     kind: "optional",
     nameKey: "settings.engines.catalog.anima-fast.name",
     summaryKey: "settings.engines.catalog.anima-fast.summary",
@@ -68,6 +97,7 @@ export const ENGINE_CATALOG: readonly EngineDefinition[] = [
   },
   {
     id: "musubi",
+    tier: 2,
     kind: "optional",
     nameKey: "settings.engines.catalog.musubi.name",
     summaryKey: "settings.engines.catalog.musubi.summary",
@@ -81,6 +111,7 @@ export const ENGINE_CATALOG: readonly EngineDefinition[] = [
   },
   {
     id: "ai-toolkit",
+    tier: 1,
     kind: "optional",
     nameKey: "settings.engines.catalog.ai-toolkit.name",
     summaryKey: "settings.engines.catalog.ai-toolkit.summary",
@@ -93,19 +124,22 @@ export const ENGINE_CATALOG: readonly EngineDefinition[] = [
     updatedAt: "2026-08",
   },
   {
-    id: "diffsynth", kind: "optional", nameKey: "settings.engines.catalog.diffsynth.name",
+    id: "diffsynth",
+    tier: 2, kind: "optional", nameKey: "settings.engines.catalog.diffsynth.name",
     summaryKey: "settings.engines.catalog.diffsynth.summary", sizeHintKey: "settings.engines.catalog.diffsynth.sizeHint",
     requiresGpu: true, managesRuntime: true, mark: "DS", tags: ["lora", "qwen-image-21", "nvidia"],
     version: "plugin", updatedAt: "2026-09",
   },
   {
-    id: "moss", kind: "optional", nameKey: "settings.engines.catalog.moss.name",
+    id: "moss",
+    tier: 2, kind: "optional", nameKey: "settings.engines.catalog.moss.name",
     summaryKey: "settings.engines.catalog.moss.summary", sizeHintKey: "settings.engines.catalog.moss.sizeHint",
     requiresGpu: true, managesRuntime: true, mark: "MO", tags: ["lora", "moss-image", "nvidia"],
     version: "alpha", updatedAt: "2026-10",
   },
   {
-    id: "kohaku-moss", kind: "optional", nameKey: "settings.engines.catalog.kohaku-moss.name",
+    id: "kohaku-moss",
+    tier: 1, kind: "optional", nameKey: "settings.engines.catalog.kohaku-moss.name",
     summaryKey: "settings.engines.catalog.kohaku-moss.summary",
     sizeHintKey: "settings.engines.catalog.kohaku-moss.sizeHint",
     requiresGpu: true, managesRuntime: true, mark: "KM",

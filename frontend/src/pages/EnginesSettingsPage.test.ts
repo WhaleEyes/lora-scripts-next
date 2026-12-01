@@ -24,13 +24,24 @@ const statuses: EngineStatus[] = [
 ]
 const catalogLength = ENGINE_CATALOG.length
 const wrappers: ReturnType<typeof mount>[] = []
-async function setup() {
+/**
+ * Tier-2 engines are folded behind a toggle by default; these tests exercise
+ * ordering and drag/drop across the whole list, so expand it first.
+ */
+async function setup({ expandSecondary = true }: { expandSecondary?: boolean } = {}) {
   await loadEngineSettings()
   const wrapper = mount(EnginesSettingsPage, {
     global: { plugins: [i18n], stubs: { NetworkSettingsPanel: true, DownloadSourcesPanel: true } },
   })
   wrappers.push(wrapper)
   await flushPromises()
+  if (expandSecondary) {
+    const toggle = wrapper.find('[data-testid="engine-tier2-toggle"]')
+    if (toggle.exists()) {
+      await toggle.trigger("click")
+      await flushPromises()
+    }
+  }
   return wrapper
 }
 const order = (wrapper: ReturnType<typeof mount>) => wrapper.findAll(".engine-row").map((row) => row.attributes("data-engine"))

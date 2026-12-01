@@ -1,0 +1,83 @@
+{
+  "$comment": [
+    "Single source of truth for the upstream training-backend revisions this fork installs.",
+    "Tier-1 engines (kohya, ai-toolkit, kohaku-moss) are pinned to commits; see `scripts/cli/refresh_pins.py`.",
+    "`pins` is what a fresh clone installs. `history` is append-only and is what `--rollback` reads.",
+    "Never hand-edit `history`; run `refresh_pins.py --latest` (which appends on success) or `--rollback`."
+  ],
+  "schema": 1,
+  "updated_at": "2026-12-01T19:55:00+08:00",
+  "engines": {
+    "kohya": {
+      "tier": 1,
+      "repo": "kohya-ss/sd-scripts",
+      "github": "https://github.com/kohya-ss/sd-scripts.git",
+      "pin": "88ff6b5391e89822d0463df8769591273d0d28b1",
+      "pin_kind": "commit",
+      "ref_name": "v0.13.1",
+      "resolved_at": "2026-11-23",
+      "source": "vendored",
+      "python": "3.10",
+      "torch": "2.7.0+cu128",
+      "cuda": "cu128",
+      "note": "Source is the in-tree vendor/sd-scripts tree plus scripts/stable and scripts/dev wrappers; the pin is verified, not auto-fetched. Use --re-vendor to refresh."
+    },
+    "ai-toolkit": {
+      "tier": 1,
+      "repo": "ostris/ai-toolkit",
+      "github": "https://github.com/ostris/ai-toolkit.git",
+      "pin": "bb62fea3d33287147aee9c8b7b4886b0ba465a52",
+      "pin_kind": "commit",
+      "ref_name": null,
+      "resolved_at": "2026-11-30",
+      "source": "clone",
+      "python": "3.11",
+      "torch": "2.13.0+cu130",
+      "cuda": "cu130",
+      "note": "Upstream publishes no tags at all, so a commit is the only reproducible pin."
+    },
+    "kohaku-moss": {
+      "tier": 1,
+      "repo": "KohakuBlueleaf/KohakuMossTrainer",
+      "github": "https://github.com/KohakuBlueleaf/KohakuMossTrainer.git",
+      "pin": "78416a26f947ea075feb1c4d48db5f069d515c02",
+      "pin_kind": "commit",
+      "ref_name": null,
+      "resolved_at": "2026-11-05",
+      "source": "clone",
+      "python": "3.12",
+      "torch": ">=2.13,<2.15",
+      "cuda": "cu130",
+      "note": "Tag v0.1.0 (2026-10-18) trails main by 18 days and predates the current kernel work; pin the commit."
+    }
+  },
+  "tier2": [
+    "anima-fast",
+    "musubi",
+    "diffsynth",
+    "moss"
+  ],
+  "history": [
+    {
+      "ts": "2026-12-01T19:55:00+08:00",
+      "engine": "kohya",
+      "from": null,
+      "to": "88ff6b5391e89822d0463df8769591273d0d28b1",
+      "reason": "initial lock"
+    },
+    {
+      "ts": "2026-12-01T19:55:00+08:00",
+      "engine": "ai-toolkit",
+      "from": null,
+      "to": "bb62fea3d33287147aee9c8b7b4886b0ba465a52",
+      "reason": "initial lock"
+    },
+    {
+      "ts": "2026-12-01T19:55:00+08:00",
+      "engine": "kohaku-moss",
+      "from": null,
+      "to": "78416a26f947ea075feb1c4d48db5f069d515c02",
+      "reason": "initial lock"
+    }
+  ]
+}

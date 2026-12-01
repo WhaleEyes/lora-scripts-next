@@ -84,8 +84,23 @@ const visibleCards = computed(() => cards.value.filter(({ engine, status }) => m
   [engine.id, t(engine.nameKey), t(engine.summaryKey), ...engine.tags.map((tag) => t(`settings.engines.tags.${tag}`))].join(" "),
   status.state, query.value, filter.value,
 )))
-const pageCount = computed(() => Math.max(1, Math.ceil(visibleCards.value.length / pageSize)))
-const pageCards = computed(() => visibleCards.value.slice((page.value - 1) * pageSize, page.value * pageSize))
+/**
+ * Tier-1 engines are first-class and listed up front; tier-2 engines stay
+ * installable but fold behind "more engines" so the supported surface stays
+ * small. When the user searches or filters, tier folding is ignored so nothing
+ * is hidden from them.
+ */
+const showAllTiers = ref(false)
+const searchActive = computed(() => query.value.trim().length > 0 || filter.value !== "all")
+const tier1Cards = computed(() => visibleCards.value.filter(({ engine }) => engine.tier === 1))
+const tier2Cards = computed(() => visibleCards.value.filter(({ engine }) => engine.tier === 2))
+const foldedCards = computed(() => {
+  if (searchActive.value || showAllTiers.value) return visibleCards.value
+  return tier1Cards.value
+})
+const tier2Collapsed = computed(() => !searchActive.value && !showAllTiers.value && tier2Cards.value.length > 0)
+const pageCount = computed(() => Math.max(1, Math.ceil(foldedCards.value.length / pageSize)))
+const pageCards = computed(() => foldedCards.value.slice((page.value - 1) * pageSize, page.value * pageSize))
 watch([query, filter], () => { page.value = 1 })
 watch(pageCount, (count) => { page.value = Math.min(page.value, count) })
 watch(page, () => { menuId.value = null; endDrag() })
@@ -468,6 +483,13 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
+    <div v-if="tier2Collapsed" class="engine-tier2-toggle">
+      <button type="button" class="secondary-action" data-testid="engine-tier2-toggle" @click="showAllTiers = true">
+        {{ t("settings.engines.list.showSecondary", { count: tier2Cards.length }) }}
+      </button>
+      <small>{{ t("settings.engines.list.secondaryHint") }}</small>
+    </div>
+
     <div class="engine-rows">
       <article
         v-for="(card, index) in pageCards"
@@ -505,6 +527,7 @@ type="button" class="engine-drag-handle" draggable="true"
               <span v-if="card.engine.recommended && !isProductDefault(card.engine.id)" class="engine-badge is-rec">{{ t("settings.engines.badges.recommended") }}</span>
               <span v-if="card.status.facts?.mode === 'main_env'" class="engine-badge is-default" data-testid="engine-main-env-badge">{{ t("settings.engines.badges.mainEnv") }}</span>
               <span v-if="card.status.facts?.update_available" class="engine-badge is-update" data-testid="engine-update-badge">{{ t("settings.engines.badges.updateAvailable") }}</span>
+              <span v-if="card.engine.tier === 2" class="engine-badge is-secondary" data-testid="engine-tier-badge">{{ t("settings.engines.badges.secondaryTier") }}</span>
             </div>
             <ul class="engine-tags">
               <li v-for="tag in card.engine.tags" :key="tag">{{ t(`settings.engines.tags.${tag}`) }}</li>

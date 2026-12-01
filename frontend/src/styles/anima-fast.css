@@ -611,6 +611,23 @@
   background: rgba(217, 119, 6, 0.1);
   border-color: rgba(217, 119, 6, 0.25);
 }
+.engine-badge.is-secondary {
+  color: var(--text-faint);
+  background: transparent;
+  border-color: var(--border);
+}
+.engine-tier2-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem 0.75rem;
+  padding: 0.75rem 1rem;
+  border-top: 1px dashed var(--border);
+}
+.engine-tier2-toggle small {
+  color: var(--text-faint);
+  font-size: 12px;
+}
 html.dark .engine-badge.is-default { color: #93b4ff; }
 html.dark .engine-badge.is-ready { color: #6ee7b7; }
 html.dark .engine-badge.is-broken { color: #fca5a5; }

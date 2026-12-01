@@ -777,6 +777,8 @@ export default {
         empty: "没有匹配的引擎",
         clear: "清除筛选",
         saveFailed: "无法保存排序，当前顺序仅在本次访问中生效。",
+        showSecondary: "显示其余 {count} 个引擎",
+        secondaryHint: "这些引擎仍可安装和训练，但不在默认支持范围内。",
       },
       badges: {
         installed: "已安装",
@@ -785,6 +787,7 @@ export default {
         recommended: "推荐",
         mainEnv: "主环境兼容",
         updateAvailable: "建议升级",
+        secondaryTier: "二级",
       },
       tags: {
         "moss-image": "MOSS-Image",
