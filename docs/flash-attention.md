@@ -1,4 +1,4 @@
-# Flash Attention 2 配置指南
+# Flash Attention 安装指南
 
 [中文](#中文) | [English](#english)
 
@@ -8,77 +8,61 @@
 
 ### 概述
 
-Flash Attention 2 是**可选加速**组件，**不默认安装**。安装后 Anima LoRA 训练会自动使用。
+Flash Attention 是**可选加速**组件。三个一级后端的处理方式不同：
 
-未安装时训练正常运行，使用 xformers 或 PyTorch SDPA 作为注意力后端。
+| 后端 | 是否需要 | 说明 |
+|---|---|---|
+| `kohya` | 可选 | 默认 `--attn_mode torch`（SDPA）。装上后可用 `--attn_mode flash`。sd-scripts 在 `try/except ImportError` 里导入它，缺失是受支持状态。 |
+| `ai-toolkit` | 可选 | 默认 `attention_backend = native`。上游把 flash-attn 归在 `optional_packages`，装不上只警告。 |
+| `kohaku-moss` | **不适用** | 依赖 `triton-windows` + `tilelang`；其固定 torch 构建的 Windows 版不带 flash attention。 |
 
-运行时优先级：`flash` → `xformers` → `torch`（SDPA），由 `api.py` 自动选择，无需手动配置。
+### 安装方式
 
-### 整合包用户
-
-**整合包不支持 Flash Attention 2**，训练使用 xformers / PyTorch SDPA。
-
-原因：嵌入式 Python 缺少编译工具链，flash-attn 依赖的 triton 无法在其中运行。
-
-不要对 `python_embeded` 手动安装 flash-attn。
-
-### 源码 / venv 用户
-
-#### 一键安装
-
-| 系统 | 命令 |
-|------|------|
-| **Windows** | 双击 `install_flash_attn.bat` |
-| **Linux / WSL** | `bash install_flash_attn.sh` |
-
-脚本会自动安装 triton（Windows）和 flash-attn 预编译 wheel，安装后启动训练即可自动启用。
-
-#### 环境要求
-
-- Python **3.10**（推荐，3.11–3.12 若有对应 wheel 也可）
-- `torch==2.7.0+cu128`、`torchvision==0.22.0+cu128`
-- 64 位 venv，**不是**整合包的 `python_embeded`
-
-#### 手动安装（Windows）
-
-```powershell
-.\venv\Scripts\activate
-
-# Triton（Windows 必装，先于 flash-attn）
-pip install "triton-windows<3.4"
-
-# Flash Attention 2 预编译 wheel（cp310 改为 cp311/cp312 对应你的 Python 版本）
-pip install https://huggingface.co/lldacing/flash-attention-windows-wheel/resolve/main/flash_attn-2.7.4.post1%2Bcu128torch2.7.0cxx11abiFALSE-cp310-cp310-win_amd64.whl
-
-# 国内镜像
-pip install https://hf-mirror.com/lldacing/flash-attention-windows-wheel/resolve/main/flash_attn-2.7.4.post1%2Bcu128torch2.7.0cxx11abiFALSE-cp310-cp310-win_amd64.whl
-```
-
-#### 手动安装（Linux）
+flash-attn 必须装进**对应引擎自己的 venv**（`extensions/<engine>/.venv`），
+不要装进主 GUI 环境 —— 训练不在主环境里跑。
 
 ```bash
-pip install flash-attn --no-build-isolation
+# 全量安装时顺带询问（有匹配 wheel 才问）
+python scripts/cli/bootstrap.py --flash-attn auto
+
+# 只给某个引擎装
+python scripts/cli/install_flash_attn.py --engine kohya --yes
+python scripts/cli/install_flash_attn.py --engine kohya --dry-run   # 只解析 wheel
+python scripts/cli/install_flash_attn.py --engine kohya --status    # 看已记录状态
 ```
 
-需要 CUDA 工具链和 C++ 编译器。
+根目录的 `install_flash_attn.bat` / `.sh` 是转发到上述脚本的薄壳。
 
-#### 验证
+### 匹配规则
 
-```bash
-python -c "import triton; import flash_attn; from flash_attn.ops.triton.rotary import apply_rotary; print('Flash Attention 2 OK')"
-```
+每个 flash-attn wheel 都绑定**一个精确的 torch 构建**（local version 标记形如
+`+cu128torch2.7`），跨版本 import 会失败。脚本按 (CUDA, torch, Python, 平台) 精确
+匹配，不做模糊降级：
 
-启动训练后日志应显示 `attn_mode` 为 `flash`。
+| 引擎 | Python | torch | wheel 来源 |
+|---|---|---|---|
+| kohya | cp310 | 2.7.0+cu128 | `sdbds/flash-attention-for-windows`（`torch270+cu128`），镜像 `lldacing` |
+| ai-toolkit | cp311 | 2.14.x+cu130 | `mjun0812/flash-attention-prebuild-wheels`（`v0.10.2`） |
 
-#### 常见问题
+kohya 用的 wheel 名带 `fullbackward` 后缀，表示**包含反向传播**——训练必需。
+部分 Windows 构建只有前向，训练会直接失败。
 
-| 现象 | 处理 |
-|------|------|
-| `No module named 'triton'` | Windows 先装 `triton-windows<3.4` |
-| 装了但训练仍用 xformers | 运行验证命令，triton 和 flash-attn 须配对 |
-| 编译很久或失败 | Windows 用预编译 wheel |
-| PyTorch 不是 2.7+cu128 | 对齐 torch 版本后再装 |
-| 装在整合包 `python_embeded` 里 | 不支持，改用源码 + venv |
+**找不到匹配 wheel 时脚本只说明原因并跳过，绝不触发源码编译**：编译需要完整
+MSVC 工具链，可能要数小时，为一个可选加速器让整条安装流程失败不划算。
+
+### 首选源失败时的镜像
+
+首选下载地址不可达时，脚本会自动尝试镜像（例如 GitHub → Hugging Face / hf-mirror）。
+记录里保存实际成功的 URL。
+
+### 状态记录
+
+结果写入 `extensions/<engine>/install_state.json` 的 `facts.flash_attn`，包含
+`state`（`installed` / `no_wheel` / `unsupported` / `failed`）、wheel 名、实际 URL
+和探测到的 torch/cuda/python/平台。
+
+**刻意不写 `install_revision`** —— 那是引擎自身依赖集的版本号，改动它会让健康引擎
+被判成「需修复」。
 
 ---
 
@@ -86,16 +70,49 @@ python -c "import triton; import flash_attn; from flash_attn.ops.triton.rotary i
 
 ### Overview
 
-Flash Attention 2 is an **optional** acceleration component, **not installed by default**. When installed, Anima LoRA training uses it automatically.
+Flash Attention is an **optional** accelerator. The three tier-1 backends differ:
 
-Without it, training runs normally using xformers or PyTorch SDPA.
+| backend | needed | notes |
+|---|---|---|
+| `kohya` | optional | `--attn_mode` defaults to `torch` (SDPA). Installing enables `--attn_mode flash`. sd-scripts imports it in `try/except ImportError`; absence is supported. |
+| `ai-toolkit` | optional | default `attention_backend` is `native`. Upstream lists flash-attn under `optional_packages`; a failure only warns. |
+| `kohaku-moss` | **not applicable** | Uses `triton-windows` + `tilelang`; the torch build it pins ships Windows without flash attention. |
 
-### Portable Package Users
+### Installing
 
-The portable package does **not** support Flash Attention 2. Do not install flash-attn into `python_embeded`.
+flash-attn must go into the **engine's own venv** (`extensions/<engine>/.venv`),
+never the main GUI environment — training does not run there.
 
-### Source / venv Users
+```bash
+python scripts/cli/bootstrap.py --flash-attn auto          # ask during a full install
+python scripts/cli/install_flash_attn.py --engine kohya --yes
+python scripts/cli/install_flash_attn.py --engine kohya --dry-run
+python scripts/cli/install_flash_attn.py --engine kohya --status
+```
 
-Run `install_flash_attn.bat` (Windows) or `bash install_flash_attn.sh` (Linux) to install.
+`install_flash_attn.bat` / `.sh` at the repo root forward to the script above.
 
-See the Chinese section above for detailed manual install commands — they are language-independent.
+### Matching rules
+
+Every flash-attn wheel binds to **one exact torch build** (local version tag such as
+`+cu128torch2.7`); importing across versions fails. The script matches on
+(CUDA, torch, Python, platform) exactly and never falls back to a nearby version.
+
+kohya's wheel carries a `fullbackward` suffix, meaning the backward pass is
+included — required for training. Some Windows builds are forward-only.
+
+**When no wheel matches, the script explains why and skips. It never builds from
+source**: that needs a full MSVC toolchain and can take hours, which is not a fair
+trade for an optional accelerator.
+
+### Mirrors
+
+If the primary host is unreachable the script tries mirrors (GitHub → Hugging Face /
+hf-mirror) and records the URL that actually worked.
+
+### Recorded state
+
+Written to `facts.flash_attn` in `extensions/<engine>/install_state.json`:
+`state` (`installed` / `no_wheel` / `unsupported` / `failed`), wheel name, effective
+URL, and the probed torch/cuda/python/platform. It deliberately does **not** touch
+`install_revision`, which would mark a healthy engine as needing repair.

@@ -4,7 +4,8 @@
 flash-attn is **optional** for every backend in this fork:
 
 * ``kohya``       -- ``--attn_mode`` defaults to ``torch`` (SDPA); sd-scripts
-                    imports flash-attn inside ``try/except ImportError``.
+                    imports flash-attn inside ``try/except ImportError``. Installing
+                    it makes ``--attn_mode flash`` available.
 * ``ai-toolkit``  -- default ``attention_backend`` is ``native``; upstream lists
                     flash-attn under ``optional_packages`` ("accelerators the
                     training code can live without").
@@ -35,16 +36,22 @@ from pathlib import Path
 # mjun0812 publishes Windows and Linux wheels for torch builds upstream omits;
 # ai-toolkit's own install manager sources its wheels from the same project.
 MJUN_RELEASE_BASE = "https://github.com/mjun0812/flash-attention-prebuild-wheels/releases/download"
+# sdbds builds Windows wheels for the torch version kohya pins. The "fullbackward"
+# marker matters: training needs the backward pass, and some Windows builds in the
+# wild ship forward-only for speed.
+SDBDS_RELEASE_BASE = "https://github.com/sdbds/flash-attention-for-windows/releases/download"
+# lldacing mirrors the same torch 2.7 / cu128 Windows build on Hugging Face, which
+# works in mainland China via hf-mirror.com. This is the source the repo's original
+# install_flash_attn.bat pointed at.
+LLDACING_HF_BASE = "https://huggingface.co/lldacing/flash-attention-windows-wheel/resolve/main"
+LLDACING_MIRROR_BASE = "https://hf-mirror.com/lldacing/flash-attention-windows-wheel/resolve/main"
 
-# Verified against the publisher's release asset lists on 2026-12-01. Every entry
-# was read from releases/expanded_assets/<tag>, not inferred: upstream Dao-AILab
-# ships Linux-only wheels, so Windows entries all come from this third party and
-# a wrong guess is a 404 at install time.
-KNOWN_WHEELS: dict[tuple[str, str, str, str], tuple[str, str]] = {
+# (cuda, torch_major_minor, python_tag, platform_tag) -> (release_tag, wheel filename, source)
+KNOWN_WHEELS: dict[tuple[str, str, str, str], tuple[str, str, str]] = {
     # --- torch 2.14 (cu126 / cu130 / cu132), one wheel per cp3XX, win_amd64 ---
     **{
         (cuda, "2.14", f"cp3{n}", "win_amd64"): (
-            "v0.10.2", f"flash_attn-2.8.3+{cuda}torch2.14-cp3{n}-cp3{n}-win_amd64.whl",
+            "v0.10.2", f"flash_attn-2.8.3+{cuda}torch2.14-cp3{n}-cp3{n}-win_amd64.whl", "mjun",
         )
         for cuda in ("cu126", "cu130", "cu132")
         for n in range(10, 15)
@@ -52,19 +59,48 @@ KNOWN_WHEELS: dict[tuple[str, str, str, str], tuple[str, str]] = {
     # --- torch 2.13 (cu126 / cu130 / cu132) ---
     **{
         (cuda, "2.13", f"cp3{n}", "win_amd64"): (
-            "v0.9.52", f"flash_attn-2.8.3+{cuda}torch2.13-cp3{n}-cp3{n}-win_amd64.whl",
+            "v0.9.52", f"flash_attn-2.8.3+{cuda}torch2.13-cp3{n}-cp3{n}-win_amd64.whl", "mjun",
         )
         for cuda in ("cu126", "cu130", "cu132")
         for n in range(10, 15)
     },
+    # --- torch 2.7 / cu128: the kohya pin. mjun0812 only builds torch 2.7 for
+    # cp313 Linux, so these come from sdbds (and its HF mirror). ---
+    ("cu128", "2.7", "cp310", "win_amd64"): (
+        "torch270+cu128",
+        "flash_attn-2.7.4.post1+cu128torch2.7.0cxx11abiFALSEfullbackward-cp310-cp310-win_amd64.whl",
+        "sdbds",
+    ),
+    ("cu128", "2.7", "cp311", "win_amd64"): (
+        "torch270+cu128",
+        "flash_attn-2.7.4.post1+cu128torch2.7.0cxx11abiFALSEfullbackward-cp311-cp311-win_amd64.whl",
+        "sdbds",
+    ),
     # --- Linux: upstream Dao-AILab publishes cu12 wheels for torch 2.6 ---
     ("cu12", "2.6", "cp310", "linux_x86_64"): (
-        "v2.8.3.post2", "flash_attn-2.8.3.post2+cu12torch2.6cxx11abiFALSE-cp310-cp310-linux_x86_64.whl",
+        "v2.8.3.post2", "flash_attn-2.8.3.post2+cu12torch2.6cxx11abiFALSE-cp310-cp310-linux_x86_64.whl", "upstream",
     ),
 }
-# torch 2.7 (the kohya pin) has no published flash-attn wheel for this publisher's
-# Windows builds; kohya defaults to --attn_mode torch (SDPA), so this is reported
-# as "no wheel" rather than compiled from source.
+
+
+def wheel_url(release_tag: str, filename: str, source: str) -> str:
+    if source == "sdbds":
+        return f"{SDBDS_RELEASE_BASE}/{release_tag.replace('+', '%2B')}/{filename}"
+    if source == "upstream":
+        return f"https://github.com/Dao-AILab/flash-attention/releases/download/{release_tag}/{filename}"
+    return f"{MJUN_RELEASE_BASE}/{release_tag}/{filename}"
+
+
+def mirror_candidates(url: str) -> list[str]:
+    """Alternate URLs to try when the primary host is unreachable."""
+    if LLDACING_HF_BASE in url:
+        return [url.replace(LLDACING_HF_BASE, LLDACING_MIRROR_BASE)]
+    if url.startswith(SDBDS_RELEASE_BASE):
+        # The same build is mirrored on Hugging Face; swap the "fullbackward"
+        # suffix off, since the mirror uses the plain wheel name.
+        name = url.rsplit("/", 1)[-1].replace("fullbackward", "")
+        return [f"{LLDACING_HF_BASE}/{name}", f"{LLDACING_MIRROR_BASE}/{name}"]
+    return []
 
 # Engines that do not consume flash-attn, with the reason shown to the user.
 UNSUPPORTED_REASONS: dict[str, str] = {
@@ -83,6 +119,7 @@ class WheelMatch:
     torch: str
     python_tag: str
     platform_tag: str
+    alternates: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -164,14 +201,15 @@ def resolve_wheel(probe: Probe) -> WheelMatch | None:
     for key in key_variants:
         hit = KNOWN_WHEELS.get(key)
         if hit:
-            tag, filename = hit
+            tag, filename, source = hit
             return WheelMatch(
-                url=f"{MJUN_RELEASE_BASE}/{tag}/{filename}",
+                url=wheel_url(tag, filename, source),
                 filename=filename,
                 cuda=probe.cuda,
                 torch=probe.torch,
                 python_tag=probe.python_tag,
                 platform_tag=probe.platform_tag,
+                alternates=tuple(mirror_candidates(wheel_url(tag, filename, source))),
             )
     return None
 
@@ -287,26 +325,38 @@ def install(
     # Engine venvs are created by uv and carry no pip; install through uv, which
     # is also what every other engine installer in this repo uses.
     uv = shutil.which("uv") or "uv"
-    command = [uv, "pip", "install", "--python", str(venv_python), "--no-deps", wheel.url]
-    log("[flash-attn] $ " + " ".join(command))
-    try:
-        result = subprocess.run(command, capture_output=True, text=True,
-                                encoding="utf-8", errors="replace", timeout=1800)
-    except (OSError, subprocess.SubprocessError) as exc:
-        payload = {"state": "failed", "reason": str(exc), "wheel": wheel.filename}
-        record_state(engine, project_root, payload)
-        return payload
-    if result.returncode != 0:
+    urls = [wheel.url, *wheel.alternates]
+    last_reason = ""
+    installed_from = ""
+    for index, url in enumerate(urls):
+        command = [uv, "pip", "install", "--python", str(venv_python), "--no-deps", url]
+        log("[flash-attn] $ " + " ".join(command))
+        try:
+            result = subprocess.run(command, capture_output=True, text=True,
+                                    encoding="utf-8", errors="replace", timeout=1800)
+        except (OSError, subprocess.SubprocessError) as exc:
+            last_reason = str(exc)
+            log(f"[flash-attn] {engine}: {last_reason}")
+            continue
+        if result.returncode == 0:
+            installed_from = url
+            break
         tail = (result.stderr or result.stdout or "").strip().splitlines()[-3:]
-        payload = {"state": "failed", "reason": " | ".join(tail), "wheel": wheel.filename}
+        last_reason = " | ".join(tail)
+        log(f"[flash-attn] {engine}: source {index + 1}/{len(urls)} failed ({last_reason})")
+        if index + 1 < len(urls):
+            log("[flash-attn] trying the next mirror ...")
+
+    if not installed_from:
+        payload = {"state": "failed", "reason": last_reason, "wheel": wheel.filename,
+                   "sources_tried": urls}
         record_state(engine, project_root, payload)
-        log(f"[flash-attn] {engine}: install failed ({payload['reason']})")
         return payload
 
     payload = {
         "state": "installed",
         "wheel": wheel.filename,
-        "url": wheel.url,
+        "url": installed_from,
         "torch": probe.torch,
         "cuda": probe.cuda,
         "python": probe.python_tag,
