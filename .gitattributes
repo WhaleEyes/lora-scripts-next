@@ -1,3 +1,9 @@
+# Normalise text to LF in the repository; each checkout converts per rule below.
+# Without this, a Windows checkout that rewrites line endings shows ~1400 phantom
+# modifications, and the portable updater's `git merge --ff-only --no-autostash`
+# refuses to run against a dirty tree.
+* text=auto
+
 *.ps1 text eol=crlf
 *.bat text eol=crlf
 # Old bootstrap versions copy GitHub raw bytes directly into cmd.exe launchers.
