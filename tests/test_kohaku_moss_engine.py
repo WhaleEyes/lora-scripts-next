@@ -26,8 +26,26 @@ def test_install_plan_uses_isolated_python_and_explicit_lycoris(tmp_path):
     flattened = " ".join(part for command in commands for part in command)
     assert "3.12" in flattened
     assert "lycoris-lora>=4.1.2" in flattened
-    assert "kohakuvault<1.0" in flattened
+    # The kohakuvault constraint tracks the adopted upstream pyproject. It used to
+    # be pinned to "<1.0", which no published KohakuMossTrainer satisfies (all
+    # declare ">=1.1"), so the dependency set could never resolve.
+    assert "kohakuvault<1.0" not in flattened
+    assert "kohakuvault>=1.1" in flattened
     assert str(runtime.python) in flattened
+
+
+def test_kohakuvault_requirement_follows_the_adopted_source(tmp_path):
+    from mikazuki.engines.kohaku_moss.environment import _kohakuvault_requirement
+
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "pyproject.toml").write_text(
+        '[project]\ndependencies = [\n    "torch>=2.13,<2.15",\n    "kohakuvault>=1.7",\n]\n',
+        encoding="utf-8",
+    )
+    assert _kohakuvault_requirement(source) == "kohakuvault>=1.7"
+    # A missing or unreadable tree falls back rather than raising.
+    assert _kohakuvault_requirement(tmp_path / "missing") == "kohakuvault>=1.1"
 
 
 def test_installation_plan_applies_windows_build_fallback_before_dependencies(tmp_path):

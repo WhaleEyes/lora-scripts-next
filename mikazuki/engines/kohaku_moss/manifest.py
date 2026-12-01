@@ -1,12 +1,15 @@
 """Pinned KohakuMossTrainer engine registration."""
 
+from mikazuki.engines.upstream_pin import pinned
+
 ENGINE_ID = "kohaku-moss"
 KIND = "plugin"
 TRAIN_TYPES = {"kohaku-moss-image-lora": "moss-image"}
 UPSTREAM = {
     "repo": "KohakuBlueleaf/KohakuMossTrainer",
     "branch": "main",
-    "commit": "5bb1a81ed030cc87c540d5e02fe60aab887199b4",
+    # config/upstream-lock.json is authoritative; this is only the fallback.
+    "commit": pinned("kohaku-moss", "78416a26f947ea075feb1c4d48db5f069d515c02"),
     "github": "https://github.com/KohakuBlueleaf/KohakuMossTrainer.git",
     "zip": None,
     "gitee": None,

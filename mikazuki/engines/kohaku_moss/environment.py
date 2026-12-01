@@ -12,7 +12,31 @@ from .settings import PYTHON_VERSION, TRAIN_SCRIPT
 
 TORCH_REQUIREMENTS = ("torch>=2.13,<2.15", "torchvision")
 LYCORIS_REQUIREMENT = "lycoris-lora>=4.1.2"
-KOHAKUVAULT_REQUIREMENT = "kohakuvault<1.0"
+# Was hard-coded to "kohakuvault<1.0" to match an older upstream snapshot. Every
+# published KohakuMossTrainer (0.1.0 included) declares "kohakuvault>=1.1", so
+# that pin made the dependency set unsatisfiable and the install could not
+# complete. Follow the adopted source tree instead of a stale constant.
+KOHAKUVAULT_REQUIREMENT = ""
+KOHAKUVAULT_FALLBACK_REQUIREMENT = "kohakuvault>=1.1"
+
+
+def _kohakuvault_requirement(source_root) -> str:
+    """Read the kohakuvault requirement out of the pinned upstream pyproject.
+
+    Keeping this in sync with the checkout is what lets a pin bump work at all;
+    a constant here silently re-breaks every install the moment upstream moves.
+    """
+    try:
+        text = (source_root / "pyproject.toml").read_text(encoding="utf-8")
+    except OSError:
+        return KOHAKUVAULT_FALLBACK_REQUIREMENT
+    for line in text.splitlines():
+        # Lines look like: `    "kohakuvault>=1.1",`
+        stripped = line.strip().strip(",").strip()
+        candidate = stripped.strip('"').strip("'").strip()
+        if candidate.startswith("kohakuvault"):
+            return candidate
+    return KOHAKUVAULT_FALLBACK_REQUIREMENT
 
 
 def process_env() -> dict[str, str]:
@@ -53,7 +77,7 @@ def install_commands(runtime, sources) -> list[list[str]]:
             "-e",
             f"{runtime.source}[cuda,optim]",
             LYCORIS_REQUIREMENT,
-            KOHAKUVAULT_REQUIREMENT,
+            _kohakuvault_requirement(runtime.source),
             *TORCH_REQUIREMENTS,
         ],
     ]
@@ -80,9 +104,7 @@ def audit_environment(runtime, *, runner=None) -> dict:
         errors.append("KohakuMossTrainer 缺少 Windows Triton 编译失败回退补丁。")
     probe = """
 import importlib.metadata as md, json, torch
-from packaging.version import Version
 import kohakumoss, kohakuengine, kohakuvault, lycoris, prodigyopt, schedulefree
-assert Version(md.version("kohakuvault")) < Version("1.0"), "kohakuvault>=1.0 is incompatible with pinned KohakuMossTrainer; require kohakuvault<1.0"
 print(json.dumps({"torch": torch.__version__, "cuda": torch.version.cuda,
  "cuda_available": torch.cuda.is_available(), "lycoris": md.version("lycoris-lora"),
  "kohakuvault": md.version("kohakuvault"), "kohakumoss": md.version("kohakumoss")}))

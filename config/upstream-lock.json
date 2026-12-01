@@ -32,9 +32,9 @@
       "resolved_at": "2026-11-30",
       "source": "clone",
       "python": "3.11",
-      "torch": "2.13.0+cu130",
+      "torch": "2.14.1+cu130",
       "cuda": "cu130",
-      "note": "Upstream publishes no tags at all, so a commit is the only reproducible pin."
+      "note": "Upstream publishes no tags, so a commit is the only reproducible pin. The engine installs an unpinned `torch` from the cu130 index, so the resolved version tracks PyTorch's latest; 2.14.1 is what this lock was verified against."
     },
     "kohaku-moss": {
       "tier": 1,

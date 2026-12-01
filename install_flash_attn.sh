@@ -1,37 +1,25 @@
-#!/bin/bash
-# Flash Attention 2 installer for source/venv users (Linux / WSL / AutoDL)
-# DEPRECATED: training stacks moved to per-engine managed venvs
-# (Settings -> Training Engines). Installing flash-attn into the GUI
-# environment no longer affects training.
+#!/usr/bin/env bash
+# Thin forwarder. flash-attn is per-engine now: training runs in an isolated venv
+# under extensions/<engine>/, so installing into the GUI environment has no effect.
+# Use scripts/cli/bootstrap.py for a full install, or this script for one engine.
+set -euo pipefail
 
-set -e
+PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ENGINE="${1:-kohya}"
 
-cd "$(dirname "$0")"
-
-if [ -d "venv" ]; then
-    source venv/bin/activate
-fi
-
-echo ""
-echo "  ============================================"
-echo "   Flash Attention 2 Installer (Linux)"
-echo "  ============================================"
-echo ""
-
-# Check if already installed
-if python -c "import flash_attn; print('OK')" 2>/dev/null; then
-    echo "  Flash Attention 2 is already installed."
-    exit 0
-fi
-
-echo "  Installing flash-attn (building from source, needs CUDA toolkit)..."
-echo ""
-pip install flash-attn --no-build-isolation
-echo ""
-
-if python -c "import flash_attn; print('Flash Attention 2 OK')" 2>/dev/null; then
-    echo "  Done! attn_mode will auto-detect as 'flash' for Anima LoRA."
+if [[ -x "$PROJECT_ROOT/venv/bin/python" ]]; then
+  PYTHON="$PROJECT_ROOT/venv/bin/python"
+elif command -v python3 >/dev/null 2>&1; then
+  PYTHON="$(command -v python3)"
 else
-    echo "  Install failed. Training will use xformers / PyTorch SDPA instead."
-    exit 1
+  echo "Python not found. Install Python 3.10+ first." >&2
+  exit 1
 fi
+
+export PYTHONUTF8=1
+export PYTHONPATH="$PROJECT_ROOT"
+
+echo "flash-attn is optional and only affects the engine you name."
+echo "Target engine: $ENGINE"
+echo
+exec "$PYTHON" "$PROJECT_ROOT/scripts/cli/install_flash_attn.py" --engine "$ENGINE" "${@:2}"

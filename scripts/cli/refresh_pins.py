@@ -146,7 +146,7 @@ def _append_history(data: dict, engine: str, old: str | None, new: str, reason: 
 
 def cmd_latest(project_root: Path, args) -> int:
     """Resolve upstream HEAD, run the install, and only commit the lock on success."""
-    from scripts.cli import bootstrap  # local import: avoids a cycle at module load
+    import bootstrap  # noqa: E402 - sibling module resolved via sys.path
 
     data = load_lock(project_root)
     targets = [args.engine] if args.engine else [n for n in TIER1 if args.engines is None or n in args.engines]
@@ -211,7 +211,7 @@ def cmd_latest(project_root: Path, args) -> int:
 
 
 def cmd_rollback(project_root: Path, args) -> int:
-    from scripts.cli import bootstrap
+    import bootstrap  # noqa: E402 - sibling module resolved via sys.path
 
     data = load_lock(project_root)
     names = [args.engine] if args.engine else list(TIER1)
