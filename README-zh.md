@@ -14,6 +14,47 @@
   <a href="README.md">English</a>
 </p>
 
+## 本分支：三个后端，一个锁文件
+
+本分支（`new-lite`）把 **kohya**、**AI Toolkit**、**KohakuMossTrainer** 作为一级引擎。
+其余引擎（`anima-fast`、`musubi`、`diffsynth`、`moss`）仍可安装和训练，但收进设置 →
+训练引擎 →「显示其余引擎」里，让默认支持面保持很小。
+
+`config/upstream-lock.json` 记录每个一级后端对应的上游 commit。新克隆由它保证可复现；
+`--latest` 才是显式前进的路径。
+
+### 新机器
+
+```bash
+git clone https://github.com/WhaleEyes/lora-scripts-next.git
+cd lora-scripts-next
+python scripts/cli/bootstrap.py --dry-run      # 先看计划
+python scripts/cli/bootstrap.py                # 安装三个后端
+```
+
+每个后端在 `extensions/` 下有独立的 uv 托管 Python 与 venv，因为它们的 torch 钉版互斥：
+
+| 引擎 | Python | torch |
+|---|---|---|
+| `kohya` | 3.10 | `2.7.0+cu128` |
+| `ai-toolkit` | 3.11 | `2.14.1+cu130` |
+| `kohaku-moss` | 3.12 | `>=2.13,<2.15` |
+
+用 `--engines kohya kohaku-moss` 只装其中几个。`--flash-attn auto` 会在存在与该引擎
+torch 构建精确匹配的 wheel 时才询问安装；没有匹配时说明原因并跳过，不会触发源码编译。
+
+### 跟进上游
+
+```bash
+python scripts/cli/refresh_pins.py --check          # 落后上游多少
+python scripts/cli/refresh_pins.py --latest         # 装上游 HEAD，成功后更新锁
+python scripts/cli/refresh_pins.py --rollback kohya # 单个引擎回退
+```
+
+锁只在安装通过验收后才前进，所以升级失败会保留原来的 pin，`--rollback` 依然可用。
+
+</p>
+
 
 ## MOSS-Image 训练效果展示
 

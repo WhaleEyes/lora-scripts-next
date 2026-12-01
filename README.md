@@ -14,6 +14,50 @@
   <a href="README-zh.md">中文</a>
 </p>
 
+## This fork: three backends, one lock file
+
+This branch (`new-lite`) ships **kohya**, **AI Toolkit** and **KohakuMossTrainer** as
+first-class engines. The other engines (`anima-fast`, `musubi`, `diffsynth`, `moss`)
+stay installable and trainable but are folded into a "more engines" section in
+Settings → Training Engines, so the supported surface stays small.
+
+`config/upstream-lock.json` records the exact upstream commit of each first-class
+backend. A fresh clone is reproducible from it; `--latest` is the explicit path that
+moves it forward.
+
+### Fresh machine
+
+```bash
+git clone https://github.com/WhaleEyes/lora-scripts-next.git
+cd lora-scripts-next
+python scripts/cli/bootstrap.py --dry-run      # review the plan
+python scripts/cli/bootstrap.py                # install all three
+```
+
+Each backend gets its own uv-managed Python and venv under `extensions/`, because
+their torch pins are mutually exclusive:
+
+| engine | python | torch |
+|---|---|---|
+| `kohya` | 3.10 | `2.7.0+cu128` |
+| `ai-toolkit` | 3.11 | `2.14.1+cu130` |
+| `kohaku-moss` | 3.12 | `>=2.13,<2.15` |
+
+Install a subset with `--engines kohya kohaku-moss`. `--flash-attn auto` asks before
+installing the optional flash-attn wheel when one matches the engine's exact torch
+build; when none matches it explains why and skips rather than compiling.
+
+### Tracking upstream
+
+```bash
+python scripts/cli/refresh_pins.py --check          # how far behind is each upstream?
+python scripts/cli/refresh_pins.py --latest         # install upstream HEAD, then update the lock
+python scripts/cli/refresh_pins.py --rollback kohya # step one engine back
+```
+
+The lock only advances after an install verifies, so a failed bump leaves the
+previous pin — and `--rollback` — intact.
+
 
 ## MOSS-Image training showcase
 
